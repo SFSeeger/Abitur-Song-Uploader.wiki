@@ -9,7 +9,7 @@
 |              | Minimum Requirements |   Recommended  |         My Hardware        |
 |:------------:|:--------------------:|:--------------:|:--------------------------:|
 | Raspberry Pi | Raspberry Pi 3       | Raspberry Pi 4 | Raspberry Pi 4             |
-| RAM          | 2GB                  | 4GB            | 8GB                        |
+| RAM          | 1GB                  | 2GB            | 8GB                        |
 | Storage      | 16GB                 | 32GB           | 64GB                       |
 | Overclocked  | No                   | Yes            | 2,3GHz with active cooling |
 
