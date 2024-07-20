@@ -28,10 +28,11 @@ sudo passwd ansible
 ```
 
 1. Run `cat ~/.ssh/id_ed25519.pub` on your machine and copy the output
-1. Run `echo "<the command output> >> ~/.ssh/allowed_hosts"` and `echo "<the command output> >> /home/ansible/.ssh/allowed_hosts`
+1. Run `echo "<the command output> >> ~/.ssh/allowed_hosts"` and `echo "<the command output> >> /home/ansible/.ssh/authorized_hosts`
 1. Run `sudo nano /etc/ssh/sshd_config.d/50-cloud-init.conf` and change `PasswordAuthentication` to _no_
 1. Restart the ssh server using `sudo systemctl restart ssh`
 1. Next, get a ssl certificate using [this guide](https://certbot.eff.org/instructions?ws=nginx&os=ubuntufocal) make sure to use the `certonly`
+1. Also check the python version by running `python3 --version`. If the version is not 3.11, read Ansible Configuration>Python install 
 
 ### Port forwarding
 
@@ -63,10 +64,13 @@ admin_phone: <your phonenumber>
 1. save your ansible user password into `ansible/.become_pass`.
 1. open your command line and run the following to encrypt the vault and install the site on the raspberry
 
+#### Python install
+If the python version on the host is not 3.11, open the file `ansible/django/defaults/main.yml` and change the flag `python_skip_install` to false
+
 ```bash
 cd ansible
 ansible-vault encrypt vault.yml
-ansible-playbook -i hosts -u ansible --private-key=~/id_ed25519 site.yml --become-password-file .become_pass -v
+ansible-playbook -i hosts -u ansible --private-key=~/.ssh/id_ed25519 site.yml --become-password-file .become_pass -v
 ```
 
 ### Metrics
