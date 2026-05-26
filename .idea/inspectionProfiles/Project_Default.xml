@@ -1,0 +1,25 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="PyPackageRequirementsInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="django" />
+          <option value="django-cleanup" />
+          <option value="django-crispy-forms" />
+          <option value="django-dbbackup" />
+          <option value="django-extensions" />
+          <option value="django-filter" />
+          <option value="django-pictures" />
+          <option value="django-prometheus" />
+          <option value="django-q2" />
+          <option value="django-tinymce" />
+          <option value="gunicorn" />
+          <option value="mysqlclient" />
+          <option value="pandas" />
+          <option value="yt-dlp" />
+        </list>
+      </option>
+    </inspection_tool>
+  </profile>
+</component>
