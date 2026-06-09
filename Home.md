@@ -9,4 +9,4 @@ Welcome to the Abitur Song Uploader! This tool automatically downloads and slice
 - User-friendly interface
 
 ## Setup
-Refer to the [Installation Guide](Deploying using Docker.md) for detailed instructions on how to set up the Abitur Song Uploader.
+Refer to the [[Installation Guide|Deployment-using-Docker]] for detailed instructions on how to set up the Abitur Song Uploader.
