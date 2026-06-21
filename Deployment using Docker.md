@@ -11,6 +11,7 @@ The following example uses:
 * a Gmail account for sending emails
 * a MariaDB database running in a separate container
 * a Q Cluster worker running in a separate container for asynchronous tasks
+* NGINX as a reverse proxy
 
 > [!IMPORTANT]
 > Values wrapped in angle brackets (`<...>`) must be replaced with your own configuration values.
@@ -23,8 +24,8 @@ services:
     env_file:
       - .env
     volumes:
-      - "./media:/app/media"
-      - "./static:/app/static"
+      - "media:/app/media"
+      - "static:/app/static"
     depends_on:
       db:
         condition: service_healthy
@@ -36,8 +37,8 @@ services:
       - .env
     volumes:
       - "./backup:/app/backup"
-      - "./media:/app/media"
-      - "./static:/app/static"
+      - "media:/app/media"
+      - "static:/app/static"
     depends_on:
       db:
         condition: service_healthy
@@ -57,9 +58,21 @@ services:
       - .mariadb.env
     volumes:
       - db_data:/var/lib/mysql
+  proxy:
+    image: nginx:latest
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - "./nginx.conf:/etc/nginx/conf.d/default.conf"
+      - "static:/app/static"
+    depends_on:
+      - app
 
 volumes:
   db_data:
+  media:
+  static:
 ```
 
 Example `.env` file:
@@ -83,6 +96,51 @@ TZ="Europe/Berlin"
 ```shell
 # .mariadb.env
 MARIADB_PASSWORD="<Same as MYSQL_PASSWORD>"
+```
+
+nginx.conf example (You can customize this file to fit your needs, e.g. by adding SSL configuration):
+
+```
+server {
+    listen 80;
+    server_name <Your domain or host>;
+
+    location /static/ {
+            alias /app/static/;
+            gzip on;
+            expires 1y;
+            access_log off;
+            
+            gzip_types
+                text/plain
+                text/css
+                text/js
+                text/xml
+                text/javascript
+                application/javascript
+                application/x-javascript
+                application/json
+                application/xml
+                application/rss+xml
+                image/svg+xml/javascript
+                image/svg+xml;
+    }
+
+    location / {
+            proxy_pass http://app:8000;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+    
+            # Support for Server-Sent Events (SSE)
+            proxy_set_header Connection '';
+            proxy_http_version 1.1;
+            chunked_transfer_encoding off;
+            proxy_buffering off;
+            proxy_cache off;
+    }
+}
 ```
 
 ---
@@ -251,34 +309,36 @@ If the default value is empty, the variable must be configured manually.
 
 Variables marked with :lock: should be treated as confidential and only be stored in a `.env` file.
 
-|        Variable Name         |                                                                                        Description                                                                                        |            Default            |
-|:----------------------------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:-----------------------------:|
-|     `SECRET_KEY` :lock:      |                                                               Secret key for the application. **Use a long, random value.**                                                               |                               |
-|       `ALLOWED_HOSTS`        |                                                 Comma-separated list of allowed hosts. `WEBSITE_URL` is appended automatically when set.                                                  |     `localhost,127.0.0.1`     |
-|        `WEBSITE_URL`         |                                     Main URL where the application is reachable. Used in emails and generated links. **Don't include the protocol!**                                      |                               |
-|         `URL_SECURE`         |                     Whether to use `https` in generated links. If set to `True`, the application will assume it is running behind a reverse proxy that handles HTTPS.                     |            `True`             |
-|    `CSRF_ALLOWED_ORIGINS`    | Comma-separated list of allowed origins for CSRF requests. `WEBSITE_URL` is appended automatically when set. Required if the application is accessed via a different domain or subdomain. |    Same as `ALLOWED_HOSTS`    |
-|          `MYSQL_DB`          |                                                                          Database name used by the application.                                                                           |        `songuploader`         |
-|         `MYSQL_USER`         |                                                                          Database user used by the application.                                                                           |        `songuploader`         |
-|   `MYSQL_PASSWORD` :lock:    |                                                                              Password for the database user.                                                                              |                               |
-|         `MYSQL_HOST`         |                                                                             Database host or container name.                                                                              |        `localhost`[^1]        |
-|             `TZ`             |                                                                                   Application timezone.                                                                                   |        `Europe/Berlin`        |
-|      `MEDIA_BACKUP_DIR`      |                                                                             Directory used for media backups.                                                                             |      `/app/backup/media`      |
-|       `DB_BACKUP_DIR`        |                                                                           Directory used for database backups.                                                                            |       `/app/backup/db`        |
-|        `ADMIN_EMAIL`         |                                        Administrator email used for error reporting and user requests. Also displayed in emails and the help page.                                        |                               |
-|        `STATIC_ROOT`         |                                                      Static files directory inside the container. Primarily used during development.                                                      |         `/app/static`         |
-|         `STATIC_URL`         |                                                                                URL path for static files.                                                                                 |          `/static/`           |
-|         `MEDIA_ROOT`         |                                                                     Directory where uploaded media files are stored.                                                                      |         `/app/media`          |
-|         `MEDIA_URL`          |                                                                            URL path for uploaded media files.                                                                             |           `/media/`           |
-|         `EMAIL_HOST`         |                                                                            SMTP host used for sending emails.                                                                             |       `smtp.gmail.com`        |
-|         `EMAIL_PORT`         |                                                                           SMTP port used by the email provider.                                                                           |             `587`             |
-|       `EMAIL_USE_TLS`        |                                                                        Set to `True` if the SMTP server uses TLS.                                                                         |            `True`             |
-|       `EMAIL_USE_SSL`        |                                                                        Set to `True` if the SMTP server uses SSL.                                                                         |            `False`            |
-|        `EMAIL_SENDER`        |                                                                           Sender name shown in outgoing emails.                                                                           |    `Abitur Song Uploader`     |
-|      `EMAIL_HOST_USER`       |                                                                  SMTP username or email address used for sending emails.                                                                  |                               |
-| `EMAIL_HOST_PASSWORD` :lock: |                                                                  Password or app password used for SMTP authentication.                                                                   |                               |
-|      `DJANGO_LOG_FILE`       |                                                                               Path to the Django log file.                                                                                | `/app/log/django/django.log`  |
-|      `DJANGO_LOG_LEVEL`      |                                                                        Minimum log level written to the log file.                                                                         |            `INFO`             |
+|        Variable Name         |                                                                    Description                                                                    |                           Default                           |
+|:----------------------------:|:-------------------------------------------------------------------------------------------------------------------------------------------------:|:-----------------------------------------------------------:|
+|     `SECRET_KEY` :lock:      |                                           Secret key for the application. **Use a long, random value.**                                           |                                                             |
+|       `ALLOWED_HOSTS`        |                             Comma-separated list of allowed hosts. `WEBSITE_URL` is appended automatically when set.                              |                    `localhost,127.0.0.1`                    |
+|        `WEBSITE_URL`         |                 Main URL where the application is reachable. Used in emails and generated links. **Don't include the protocol!**                  |                                                             |
+|         `URL_SECURE`         | Whether to use `https` in generated links. If set to `True`, the application will assume it is running behind a reverse proxy that handles HTTPS. |                           `True`                            |
+|    `CSRF_TRUSTED_ORIGINS`    |      Comma-separated list of allowed origins for CSRF requests. Required if the application is accessed via a different domain or subdomain.      |                   Same as `ALLOWED_HOSTS`                   |
+|          `MYSQL_DB`          |                                                      Database name used by the application.                                                       |                       `songuploader`                        |
+|         `MYSQL_USER`         |                                                      Database user used by the application.                                                       |                       `songuploader`                        |
+|   `MYSQL_PASSWORD` :lock:    |                                                          Password for the database user.                                                          |                                                             |
+|         `MYSQL_HOST`         |                                                         Database host or container name.                                                          |                       `localhost`[^1]                       |
+|             `TZ`             |                                                               Application timezone.                                                               |                       `Europe/Berlin`                       |
+|      `MEDIA_BACKUP_DIR`      |                                                         Directory used for media backups.                                                         |                     `/app/backup/media`                     |
+|       `DB_BACKUP_DIR`        |                                                       Directory used for database backups.                                                        |                      `/app/backup/db`                       |
+|        `ADMIN_EMAIL`         |                    Administrator email used for error reporting and user requests. Also displayed in emails and the help page.                    |                                                             |
+|        `STATIC_ROOT`         |                                  Static files directory inside the container. Primarily used during development.                                  |                        `/app/static`                        |
+|         `STATIC_URL`         |                                                            URL path for static files.                                                             |                         `/static/`                          |
+|         `MEDIA_ROOT`         |                                                 Directory where uploaded media files are stored.                                                  |                        `/app/media`                         |
+|         `MEDIA_URL`          |                                                        URL path for uploaded media files.                                                         |                          `/media/`                          |
+|         `EMAIL_HOST`         |                                                        SMTP host used for sending emails.                                                         |                      `smtp.gmail.com`                       |
+|         `EMAIL_PORT`         |                                                       SMTP port used by the email provider.                                                       |                            `587`                            |
+|       `EMAIL_USE_TLS`        |                                                    Set to `True` if the SMTP server uses TLS.                                                     |                           `True`                            |
+|       `EMAIL_USE_SSL`        |                                                    Set to `True` if the SMTP server uses SSL.                                                     |                           `False`                           |
+|        `EMAIL_SENDER`        |                                                       Sender name shown in outgoing emails.                                                       |                   `Abitur Song Uploader`                    |
+|      `EMAIL_HOST_USER`       |                                              SMTP username or email address used for sending emails.                                              |                                                             |
+| `EMAIL_HOST_PASSWORD` :lock: |                                              Password or app password used for SMTP authentication.                                               |                                                             |
+|      `DJANGO_LOG_FILE`       |                                                           Path to the Django log file.                                                            |                `/app/log/django/django.log`                 |
+|      `DJANGO_LOG_LEVEL`      |                                                    Minimum log level written to the log file.                                                     |                           `INFO`                            |
+|        `CURRENT_YEAR`        |                                                 Current year used for emails and the sites header                                                 | Calculated automatically based on the server's current date |
+|        `SCHOOL_NAME`         |                                       Name of the school, used in the header of the website and in emails.                                        |            Empty string (not required to be set)            |
 
 [^1]: Although `localhost` is the default value, using a dedicated database container or external database server is
 strongly recommended.
@@ -328,3 +388,5 @@ To register recurring tasks run:
 ```sh
 python3 manage.py register_tasks register -a
 ```
+
+For more information on the available management commands, refer to the [[Commands|Commands]] page.
